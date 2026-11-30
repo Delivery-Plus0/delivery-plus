@@ -41,6 +41,8 @@ Open the pull request against `dev`, with `Closes #N` in the description, and ke
 
 The pull request title becomes the commit subject on `dev`, so use a Conventional title, such as `fix(payment-service): validate payment ownership` or `feat(auth): …`. Use clear imperative commit subjects too.
 
+A red Dependabot pull request is either fixed in the same week or closed with a link to a tracking issue. Dependabot groups related packages (`@nestjs/*`, lint, test tooling) in [.github/dependabot.yml](.github/dependabot.yml); security updates stay ungrouped.
+
 Reply to every review comment, push the fixes, then re-request a review. A pull request is done only when it is merged with every check green.
 
 PRs that change a service's public contract (REST routes, DTOs, or Kafka event payloads) should also update the matching file(s) in docs/services/ and, if the change affects cross-service dependencies or the event topology, the relevant .project-context/ file (03-service-map.md and/or 05-event-driven-design.md).

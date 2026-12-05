@@ -14,6 +14,10 @@ export interface AppConfig {
   cartServiceUrl: string;
   restaurantServiceUrl: string;
   userServiceUrl: string;
+  /** #217: the Order 360 timeline reads payment, delivery and notification state. */
+  paymentServiceUrl: string;
+  deliveryServiceUrl: string;
+  notificationServiceUrl: string;
   /** #153: placing an order needs a verified phone (off by default). */
   phoneVerificationRequired: boolean;
   internalAuthService: string;
@@ -39,6 +43,9 @@ export function loadConfig(): AppConfig {
     cartServiceUrl: process.env.CART_SERVICE_URL || 'http://localhost:3005',
     restaurantServiceUrl: process.env.RESTAURANT_SERVICE_URL || 'http://localhost:3003',
     userServiceUrl: process.env.USER_SERVICE_URL || 'http://localhost:3002',
+    paymentServiceUrl: process.env.PAYMENT_SERVICE_URL || 'http://localhost:3007',
+    deliveryServiceUrl: process.env.DELIVERY_SERVICE_URL || 'http://localhost:3008',
+    notificationServiceUrl: process.env.NOTIFICATION_SERVICE_URL || 'http://localhost:3011',
     phoneVerificationRequired: phoneVerificationRequired(),
     internalAuthService: process.env.INTERNAL_AUTH_SERVICE || 'order-service',
     internalAuthSecret: requireInternalAuthSecret(),

@@ -76,6 +76,10 @@ From `services/notification-service/src/config/app-config.ts`:
 ## Notes
 This service mainly acts as an event consumer and notification inbox, keeping user-facing updates out of the core business services.
 
+## Order 360 timeline slice (#217)
+
+`GET /internal/notifications/orders/:orderId/timeline` (internal; SYSTEM, order-service only) returns the stage notifications of an order as types and times only (matched on `params.orderId`); message bodies stay out of staff views.
+
 ## Health and readiness
 
 `GET /health`, `GET /health/live` and `GET /health/ready` are served from `services/notification-service/src/controllers/health.controller.ts`.

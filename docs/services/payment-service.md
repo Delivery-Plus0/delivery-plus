@@ -82,6 +82,10 @@ Independently of the key, the database allows at most one payment per order in `
 With test hooks off, a request that carries `simulateFailure` is refused with `400` before the payment is read (#201).
 | `REFUNDED` | `409` invalid state transition (unchanged). |
 
+## Order 360 timeline slice (#217)
+
+`GET /internal/payments/orders/:orderId/timeline` (internal; SYSTEM, order-service only) returns the order's payment attempts (oldest first, each with its outcome and amount), and the refund with who asked for it. No customer data beyond what the payment itself carries.
+
 ### Shared internal client contract
 
 Every internal client that interpolates a path or resource ID into a downstream HTTP URL must validate it before the fetch. The shared helper `assertValidUuidV4()` in `shared/src/utils/id.ts` enforces a strict RFC 4122 v4 UUID, and throws a `BadRequestError` if a caller supplies a raw route param, JWT subject, or tampered value instead of a real UUID.

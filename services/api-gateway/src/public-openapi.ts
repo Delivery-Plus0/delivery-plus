@@ -596,6 +596,22 @@ export const ADMIN_SERVICE_DEFINITIONS: readonly {
           { name: 'sort', description: 'Order by creation time.', schema: { type: 'string', enum: ['createdAt:asc', 'createdAt:desc'], default: 'createdAt:desc' } },
         ],
       },
+      {
+        method: 'get',
+        path: '{id}/timeline',
+        summary: "An order's Order 360 timeline (staff with support.read, #217)",
+        permissions: ['support.read'],
+        statusCode: 200,
+        response: 'object',
+      },
+      {
+        method: 'get',
+        path: '{id}',
+        summary: 'The full staff view of one order: items, fee split, drop-off, payment line (staff with support.read, #217)',
+        permissions: ['support.read'],
+        statusCode: 200,
+        response: 'object',
+      },
     ],
   },
   {

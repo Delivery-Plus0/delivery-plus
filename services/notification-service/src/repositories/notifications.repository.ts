@@ -30,6 +30,17 @@ export class NotificationsRepository {
     });
   }
 
+  /** #217: the order's notifications, oldest first (params.orderId, written with each stage). */
+  async findByOrder(orderId: string, limit = 100): Promise<{ items: Notification[] }> {
+    const items = await this.repo
+      .createQueryBuilder('n')
+      .where("n.params ->> 'orderId' = :orderId", { orderId })
+      .orderBy('n.createdAt', 'ASC')
+      .take(limit)
+      .getMany();
+    return { items };
+  }
+
   /** Marks the notification read only if it belongs to `userId`; returns whether it did. */
   async markAsReadForUser(id: string, userId: string): Promise<boolean> {
     const result = await this.repo.update({ id, userId }, { isRead: true });

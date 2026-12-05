@@ -197,6 +197,18 @@ export class PaymentsRepository {
     return this.repo.manager.getRepository(Refund).findOne({ where: { paymentId } });
   }
 
+  /** #217: every payment attempt for an order, oldest first (the timeline shows each attempt). */
+  findByOrder(orderId: string): Promise<Payment[]> {
+    return this.repo.find({ where: { orderId }, order: { createdAt: 'ASC' } });
+  }
+
+  /** #217: the order's refunds (at most one per payment), oldest first. */
+  refundsByOrder(orderId: string): Promise<Refund[]> {
+    return this.repo.manager
+      .getRepository(Refund)
+      .find({ where: { orderId }, order: { createdAt: 'ASC' } });
+  }
+
   /**
    * Settled payments whose event or order update is still owed and that nobody is working on: the
    * request that owed them failed or crashed. Oldest first; `idleMs` keeps clear of requests in flight.

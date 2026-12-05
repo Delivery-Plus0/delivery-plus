@@ -4,8 +4,8 @@ import { Repository, In, FindOptionsWhere } from 'typeorm';
 import { BaseEvent, OrderStatus, TOPICS, stageEvent } from '@food-delivery/shared';
 import { Order } from '../entities/order.entity';
 import { OrderItem } from '../entities/order-item.entity';
+import { OrderStatusHistory, OrderHistoryActorType } from '../entities/order-status-history.entity';
 import { PricingSnapshot } from '../common/pricing';
-
 /** Drop-off address snapshot stored on a new order. */
 export interface DeliveryAddress {
   address: string;
@@ -72,8 +72,17 @@ export class OrdersRepository {
       ),
     });
     // The order and its order.created event commit together (transactional outbox, #98).
+    // #217: the creation row of the status history commits with them (from is null).
     return this.repo.manager.transaction(async (manager) => {
       const saved = await manager.getRepository(Order).save(order);
+      await manager.getRepository(OrderStatusHistory).insert({
+        orderId: saved.id,
+        from: null,
+        to: OrderStatus.CREATED,
+        actorType: OrderHistoryActorType.CUSTOMER,
+        actorId: customerId,
+        reason: null,
+      });
       await stageEvent(manager, TOPICS.ORDER_EVENTS, event(saved));
       return saved;
     });
@@ -89,6 +98,8 @@ export class OrdersRepository {
    * Compare-and-set: moves the order from `from` to `to` only if it is still in `from`, and stages the
    * event for the change in the same transaction (only the writer that wins stages it). Returns the
    * updated order, or null when another writer changed it first.
+   * #217: the winner also writes the history row in the same transaction, so every applied
+   * transition leaves exactly one row.
    */
   async updateStatus(
     id: string,
@@ -96,6 +107,11 @@ export class OrdersRepository {
     to: OrderStatus,
     event: OrderEventBuilder,
     outcome: Partial<Pick<Order, 'cancelledBy' | 'cancellationReason' | 'cancellationNote'>> = {},
+    actor: { actorType: OrderHistoryActorType; actorId: string | null; reason: string | null } = {
+      actorType: OrderHistoryActorType.SYSTEM,
+      actorId: null,
+      reason: null,
+    },
   ): Promise<Order | null> {
     return this.repo.manager.transaction(async (manager) => {
       const orders = manager.getRepository(Order);
@@ -103,9 +119,30 @@ export class OrdersRepository {
       if (!result.affected) return null;
       const updated = await orders.findOne({ where: { id } });
       if (!updated) return null;
+      await manager.getRepository(OrderStatusHistory).insert({
+        orderId: id,
+        from,
+        to,
+        actorType: actor.actorType,
+        actorId: actor.actorId,
+        reason: actor.reason,
+      });
       await stageEvent(manager, TOPICS.ORDER_EVENTS, event(updated));
       return updated;
     });
+  }
+
+  /** #217: the order's status history, oldest first. */
+  findStatusHistory(orderId: string): Promise<OrderStatusHistory[]> {
+    return this.historyRepo()
+      .createQueryBuilder('h')
+      .where('h.orderId = :orderId', { orderId })
+      .orderBy('h.at', 'ASC')
+      .getMany();
+  }
+
+  private historyRepo(): Repository<OrderStatusHistory> {
+    return this.repo.manager.getRepository(OrderStatusHistory);
   }
 
   /**

@@ -6,7 +6,11 @@ import { AdminOrdersController } from './admin-orders.controller';
 import { AdminListOrdersQueryDto } from '../dto/admin-list-orders-query.dto';
 import { OrdersRepository } from '../repositories/orders.repository';
 
-const ordersServiceMock = { listForAdmin: jest.fn() } as unknown as { listForAdmin: jest.Mock };
+const ordersServiceMock = { listForAdmin: jest.fn(), adminGetById: jest.fn(), adminTimeline: jest.fn() } as unknown as {
+  listForAdmin: jest.Mock;
+  adminGetById: jest.Mock;
+  adminTimeline: jest.Mock;
+};
 
 describe('AdminOrdersController (#212)', () => {
   it('requires support.read on the list route', () => {
@@ -22,6 +26,30 @@ describe('AdminOrdersController (#212)', () => {
 
     expect(await controller.list(query)).toBe(result);
     expect(ordersServiceMock.listForAdmin).toHaveBeenCalledWith(query);
+  });
+});
+
+describe('AdminOrdersController (#217)', () => {
+  it('requires support.read on the detail and timeline routes', () => {
+    const reflector = new Reflector();
+    expect(reflector.get<string[]>(PERMISSIONS_KEY, AdminOrdersController.prototype.detail)).toEqual(['support.read']);
+    expect(reflector.get<string[]>(PERMISSIONS_KEY, AdminOrdersController.prototype.timeline)).toEqual(['support.read']);
+  });
+
+  it('serves the staff view from the service', async () => {
+    const controller = new AdminOrdersController(ordersServiceMock as never);
+    const view = { id: 'order-1', feeSplit: { deliveryFee: '10.00' } };
+    ordersServiceMock.adminGetById.mockResolvedValueOnce(view);
+    expect(await controller.detail('order-1')).toBe(view);
+    expect(ordersServiceMock.adminGetById).toHaveBeenCalledWith('order-1');
+  });
+
+  it('serves the timeline from the service', async () => {
+    const controller = new AdminOrdersController(ordersServiceMock as never);
+    const timeline = { orderId: 'order-1', items: [], unavailable: [] };
+    ordersServiceMock.adminTimeline.mockResolvedValueOnce(timeline);
+    expect(await controller.timeline('order-1')).toBe(timeline);
+    expect(ordersServiceMock.adminTimeline).toHaveBeenCalledWith('order-1');
   });
 });
 

@@ -124,6 +124,7 @@ From `services/order-service/src/config/app-config.ts`:
 - `INTERNAL_AUTH_SECRET` (required in production; shared with restaurant-service)
 - `INTERNAL_AUTH_SERVICE` (default: `order-service`)
 - `USER_SERVICE_URL` (default: `http://localhost:3002`), used to read the customer's profile address at checkout
+- `PAYMENT_SERVICE_URL` (default: `http://localhost:3007`), `DELIVERY_SERVICE_URL` (default: `http://localhost:3008`), `NOTIFICATION_SERVICE_URL` (default: `http://localhost:3011`), used by the Order 360 timeline (#217)
 - `PHONE_VERIFICATION_REQUIRED` (default `false`), see the phone verification gate
 - `KAFKA_BROKER` (used in Docker Compose as `kafka:29092`)
 - `PORT` (default: `3006`)
@@ -132,6 +133,20 @@ From `services/order-service/src/config/app-config.ts`:
 ## Admin routes (#212)
 
 `GET /admin/orders` lists every order for staff holding `support.read`. The gateway publishes it as `GET /api/admin/orders`. Page pagination (`page`, `limit` capped at 100), explicit filters (`id`, `customerId`, `restaurantId`, `status` group) and `sort` (`createdAt:asc` | `createdAt:desc`, default desc). Guarded by the shared `PermissionsGuard`: a staff ADMIN without the permission gets 403, a SYSTEM token gets 401. Contract: `docs/openapi/admin.json`. See [ADR 002](../adr/002-admin-api.md).
+
+## Order 360: the staff order view and timeline (#217)
+
+`GET /admin/orders/:id` (staff with `support.read`) is the full staff view: items and prices, the internal fee split, the drop-off snapshot and the payment line. Names resolve in the admin app from the people and restaurant directories; this view carries ids and order-owned data only.
+
+`GET /admin/orders/:id/timeline` (staff with `support.read`) is one merged, time-sorted list of everything that happened to the order. Each item is `{at, source, type, actor, details}`:
+
+- **ORDER**: the `order_status_history` rows — one per transition, written in the same transaction as the compare-and-set that moved the order, with the actor (CUSTOMER, RESTAURANT, DRIVER, SYSTEM, STAFF), the person behind it when there was one, and the reason. `from` is null on the creation row.
+- **PAYMENT**: payment-service's `GET /internal/payments/orders/:orderId/timeline` (SYSTEM token, ADR 001): every payment attempt, its outcome, and the refund.
+- **DELIVERY**: delivery-service's `GET /internal/deliveries/orders/:orderId/timeline` (SYSTEM token): created, assignment (with the driver), pickup, completion, cancellation (with the platform's reason).
+- **NOTIFICATION**: notification-service's `GET /internal/notifications/orders/:orderId/timeline` (SYSTEM token): the stage notifications, as types and times only — no message bodies.
+- **STAFF_NOTE**: internal notes arrive with #219; until then no items carry this source.
+
+A source that did not answer is listed in `unavailable`, never made up. History cannot be backfilled: orders that existed before #217 shipped have no rows.
 
 ## Orders today for the staff restaurant page (#214)
 `GET /internal/orders/restaurants/:restaurantId/today` (internal; SYSTEM, restaurant-service only) counts the restaurant's orders created on the current **Cairo** calendar day (summer time included), cancelled and failed ones too.

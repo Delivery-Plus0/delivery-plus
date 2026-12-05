@@ -150,6 +150,10 @@ Not covered: a driver claimed for an assignment that crashed before the delivery
 ## Notes
 Driver assignment is a core orchestration task in this service, with explicit transition rules. Some role restrictions are enforced inside the service rather than uniformly at the controller boundary.
 
+## Order 360 timeline slice (#217)
+
+`GET /internal/deliveries/orders/:orderId/timeline` (internal; SYSTEM, order-service only) returns the delivery's created, assignment (with the driver), pickup, completion and cancellation moments, each from the timestamps written by the same compare-and-set as the status. Empty when the order has no delivery yet.
+
 ## Health and readiness
 
 `GET /health`, `GET /health/live` and `GET /health/ready` are served from `services/delivery-service/src/controllers/health.controller.ts`.

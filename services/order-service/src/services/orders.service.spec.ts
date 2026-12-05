@@ -84,6 +84,7 @@ describe('OrdersService', () => {
       recordPaymentStatus: jest.fn(),
       findByRestaurant: jest.fn(),
       findByCustomerAndIdempotencyKey: jest.fn(),
+      findStatusHistory: jest.fn().mockResolvedValue([]),
     } as unknown as jest.Mocked<OrdersRepository>;
 
     cartClient = {
@@ -112,6 +113,7 @@ describe('OrdersService', () => {
       kafkaConsumer as any,
       userClient,
       { pricing: DEFAULT_PRICING } as any,
+      { payment: jest.fn(), delivery: jest.fn(), notifications: jest.fn() } as any,
     );
   });
 
@@ -190,6 +192,7 @@ describe('OrdersService', () => {
         kafkaConsumer as any,
         userClient,
         { pricing: DEFAULT_PRICING, phoneVerificationRequired: true } as any,
+        { payment: jest.fn(), delivery: jest.fn(), notifications: jest.fn() } as any,
       );
     }
 
@@ -548,7 +551,7 @@ describe('OrdersService', () => {
         cancelledBy: 'CUSTOMER',
         cancellationReason: 'You cancelled this order.',
         cancellationNote: null,
-      });
+      }, { actorType: 'CUSTOMER', actorId: 'customer-1', reason: null });
     });
 
     it("records the restaurant's reason when it cancels (#143)", async () => {
@@ -561,7 +564,7 @@ describe('OrdersService', () => {
         cancelledBy: 'RESTAURANT',
         cancellationReason: 'The restaurant cancelled this order: Kitchen closed early',
         cancellationNote: 'Kitchen closed early',
-      });
+      }, { actorType: 'RESTAURANT', actorId: 'owner-1', reason: 'Kitchen closed early' });
     });
 
     it('records no outcome for a status that does not end the order', async () => {
@@ -570,7 +573,7 @@ describe('OrdersService', () => {
 
       await service.updateStatus('order-1', 'owner-1', UserRole.RESTAURANT_OWNER, { status: OrderStatus.PREPARING });
 
-      expect(orders.updateStatus).toHaveBeenCalledWith('order-1', OrderStatus.CONFIRMED, OrderStatus.PREPARING, expect.any(Function), {});
+      expect(orders.updateStatus).toHaveBeenCalledWith('order-1', OrderStatus.CONFIRMED, OrderStatus.PREPARING, expect.any(Function), {}, { actorType: 'RESTAURANT', actorId: 'owner-1', reason: null });
     });
 
     it('rejects a customer cancelling someone else\'s order', async () => {
@@ -652,7 +655,7 @@ describe('OrdersService', () => {
         cancelledBy: 'PAYMENT',
         cancellationReason: 'Your payment was declined, so the order was not placed.',
         cancellationNote: null,
-      });
+      }, { actorType: 'SYSTEM', actorId: null, reason: null });
       expect(orders.recordPaymentStatus).toHaveBeenCalledWith('order-1', 'FAILED');
       expect((await staged())[0].eventType).toBe(OrderEventType.FAILED);
     });
@@ -674,7 +677,7 @@ describe('OrdersService', () => {
 
       await (await handlerFor(PaymentEventType.COMPLETED))({ payload: { orderId: 'order-1' } });
 
-      expect(orders.updateStatus).toHaveBeenCalledWith('order-1', OrderStatus.PAYMENT_PENDING, OrderStatus.CONFIRMED, expect.any(Function), {});
+      expect(orders.updateStatus).toHaveBeenCalledWith('order-1', OrderStatus.PAYMENT_PENDING, OrderStatus.CONFIRMED, expect.any(Function), {}, { actorType: 'SYSTEM', actorId: null, reason: null });
       expect((await staged())[0].eventType).toBe(OrderEventType.CONFIRMED);
     });
 
@@ -766,7 +769,7 @@ describe('OrdersService', () => {
       expect(orders.updateStatus).toHaveBeenCalledWith(
         'order-1',
         OrderStatus.READY_FOR_PICKUP,
-        OrderStatus.DRIVER_ASSIGNED, expect.any(Function), {});
+        OrderStatus.DRIVER_ASSIGNED, expect.any(Function), {}, { actorType: 'SYSTEM', actorId: null, reason: null });
     });
 
     it('delivery.completed after the HTTP sync already delivered the order is a no-op', async () => {
@@ -996,7 +999,7 @@ describe('OrdersService', () => {
         cancelledBy: 'SYSTEM',
         cancellationReason: 'Delivery Plus cancelled this order.',
         cancellationNote: null,
-      });
+      }, { actorType: 'STAFF', actorId: 'system:delivery-service', reason: null });
     });
 
     it('lets an admin cancel an order still in the kitchen', async () => {
@@ -1013,7 +1016,7 @@ describe('OrdersService', () => {
       orders.findById.mockResolvedValue({ ...baseOrder, status: OrderStatus.PICKED_UP } as any);
       orders.updateStatus.mockResolvedValue({ ...baseOrder, status: OrderStatus.CANCELLED } as any);
       await handler({ payload: { orderId: 'order-1' } });
-      expect(orders.updateStatus).toHaveBeenCalledWith('order-1', OrderStatus.PICKED_UP, OrderStatus.CANCELLED, expect.any(Function), expect.objectContaining({ cancelledBy: 'SYSTEM' }));
+      expect(orders.updateStatus).toHaveBeenCalledWith('order-1', OrderStatus.PICKED_UP, OrderStatus.CANCELLED, expect.any(Function), expect.objectContaining({ cancelledBy: 'SYSTEM' }), { actorType: 'SYSTEM', actorId: null, reason: null });
 
       orders.updateStatus.mockClear();
       orders.findById.mockResolvedValue({ ...baseOrder, status: OrderStatus.DELIVERED } as any);
@@ -1033,7 +1036,7 @@ describe('OrdersService', () => {
         cancelledBy: 'SYSTEM',
         cancellationReason: 'Delivery Plus cancelled this order: The driver had a breakdown',
         cancellationNote: 'The driver had a breakdown',
-      });
+      }, { actorType: 'SYSTEM', actorId: null, reason: 'The driver had a breakdown' });
     });
 
     it('records REFUNDED from payment.refunded (#56)', async () => {
@@ -1044,6 +1047,102 @@ describe('OrdersService', () => {
 
       expect(orders.recordPaymentStatus).toHaveBeenCalledWith('order-1', 'REFUNDED');
       expect(orders.updateStatus).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe('OrdersService · Order 360 (#217)', () => {
+  let service: OrdersService;
+  let orders: jest.Mocked<OrdersRepository>;
+  let timeline: { payment: jest.Mock; delivery: jest.Mock; notifications: jest.Mock };
+
+  beforeEach(() => {
+    orders = {
+      findById: jest.fn(),
+      findFeeSplit: jest.fn(),
+      findStatusHistory: jest.fn(),
+    } as unknown as jest.Mocked<OrdersRepository>;
+    timeline = { payment: jest.fn(), delivery: jest.fn(), notifications: jest.fn() };
+    service = new OrdersService(
+      orders,
+      {} as any,
+      {} as any,
+      { kick: jest.fn() } as any,
+      { subscribe: jest.fn(), start: jest.fn() } as any,
+      {} as any,
+      { pricing: DEFAULT_PRICING } as any,
+      timeline as any,
+    );
+  });
+
+  const order = { id: 'order-1', customerId: 'c1', restaurantId: 'r1', status: OrderStatus.DELIVERED } as any;
+
+  describe('adminGetById', () => {
+    it('returns the order without the fee-split columns, plus the fee split', async () => {
+      orders.findById.mockResolvedValue({ ...order, driverFeeShare: '2.00', platformFeeShare: '3.00', driverCancelFeeShare: '0.00' } as any);
+      orders.findFeeSplit.mockResolvedValue({ id: 'order-1', deliveryFee: '10.00', driverFeeShare: '2.00', platformFeeShare: '3.00', driverCancelFeeShare: '0.00' });
+
+      const view = (await service.adminGetById('order-1')) as Record<string, unknown>;
+      expect(view.feeSplit).toEqual({ deliveryFee: '10.00', driverFeeShare: '2.00', platformFeeShare: '3.00', driverCancelFeeShare: '0.00' });
+      expect(view.driverFeeShare).toBeUndefined();
+      expect(view.platformFeeShare).toBeUndefined();
+      expect(view.driverCancelFeeShare).toBeUndefined();
+    });
+
+    it('answers NotFound for an unknown order', async () => {
+      orders.findById.mockResolvedValue(null);
+      await expect(service.adminGetById('nope')).rejects.toThrow(NotFoundError);
+    });
+  });
+
+  describe('adminTimeline', () => {
+    it('merges the status history with the other slices, time-sorted', async () => {
+      orders.findById.mockResolvedValue(order);
+      orders.findStatusHistory.mockResolvedValue([
+        { orderId: 'order-1', from: null, to: OrderStatus.CREATED, actorType: 'CUSTOMER', actorId: 'c1', reason: null, at: new Date('2026-11-27T10:00:00Z') },
+        { orderId: 'order-1', from: OrderStatus.PREPARING, to: OrderStatus.READY_FOR_PICKUP, actorType: 'RESTAURANT', actorId: 'r1', reason: null, at: new Date('2026-11-27T10:20:00Z') },
+      ] as never);
+      timeline.payment.mockResolvedValue([
+        { at: '2026-11-27T10:01:00.000Z', source: 'PAYMENT', type: 'payment:COMPLETED', actor: { type: 'SYSTEM', id: null }, details: {} },
+      ]);
+      timeline.delivery.mockResolvedValue([]);
+      timeline.notifications.mockResolvedValue([
+        { at: '2026-11-27T10:01:05.000Z', source: 'NOTIFICATION', type: 'notification:ORDER_CONFIRMED', actor: null, details: {} },
+      ]);
+
+      const result = await service.adminTimeline('order-1');
+      expect(result.items.map((item) => [item.source, item.type])).toEqual([
+        ['ORDER', 'created'],
+        ['PAYMENT', 'payment:COMPLETED'],
+        ['NOTIFICATION', 'notification:ORDER_CONFIRMED'],
+        ['ORDER', 'status:READY_FOR_PICKUP'],
+      ]);
+      expect(result.unavailable).toEqual([]);
+    });
+
+    it('lists a source that did not answer as unavailable, never made up', async () => {
+      orders.findById.mockResolvedValue(order);
+      orders.findStatusHistory.mockResolvedValue([]);
+      timeline.payment.mockResolvedValue(null);
+      timeline.delivery.mockResolvedValue([]);
+      timeline.notifications.mockResolvedValue(null);
+
+      const result = await service.adminTimeline('order-1');
+      expect(result.unavailable).toEqual(['PAYMENT', 'NOTIFICATION']);
+    });
+
+    it('carries the reason of a cancellation row', async () => {
+      orders.findById.mockResolvedValue(order);
+      orders.findStatusHistory.mockResolvedValue([
+        { orderId: 'order-1', from: OrderStatus.CONFIRMED, to: OrderStatus.CANCELLED, actorType: 'RESTAURANT', actorId: 'r1', reason: 'Kitchen closed early', at: new Date('2026-11-27T10:05:00Z') },
+      ] as never);
+      timeline.payment.mockResolvedValue([]);
+      timeline.delivery.mockResolvedValue([]);
+      timeline.notifications.mockResolvedValue([]);
+
+      const result = await service.adminTimeline('order-1');
+      expect(result.items[0].details.reason).toBe('Kitchen closed early');
+      expect(result.items[0].actor).toEqual({ type: 'RESTAURANT', id: 'r1' });
     });
   });
 });

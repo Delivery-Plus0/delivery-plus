@@ -59,7 +59,7 @@ describe('AppDataSource', () => {
   it('wires all order entities without connecting or enabling implicit schema changes', () => {
     const entities = AppDataSource.options.entities as Array<{ name?: string }>;
     expect(defaultDataSource).toBe(AppDataSource);
-    expect(entities.map((entity) => entity.name)).toEqual(['Order', 'OrderItem']);
+    expect(entities.map((entity) => entity.name)).toEqual(['Order', 'OrderItem', 'OrderStatusHistory']);
     expect(AppDataSource.options.synchronize).toBe(false);
     expect(AppDataSource.options.migrationsRun).toBe(false);
     expect(AppDataSource.isInitialized).toBe(false);

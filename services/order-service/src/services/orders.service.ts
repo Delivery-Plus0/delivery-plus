@@ -53,9 +53,12 @@ import { RestaurantServiceClient } from '../common/restaurant-service.client';
 import { UserServiceClient } from '../common/user-service.client';
 import { OutboxRelayService } from '../common/outbox-relay.service';
 import { cancellationRefusal, isRoleAllowedForTransition } from '../common/order-transition-rules';
+import { historyActorFor } from '../common/order-history-actor';
 import { UpdateOrderStatusDto } from '../dto/update-order-status.dto';
 import { CreateOrderDto } from '../dto/create-order.dto';
 import { AdminListOrdersQueryDto } from '../dto/admin-list-orders-query.dto';
+import { TimelineItem } from '../dto/admin-order-timeline.dto';
+import { TimelineClients } from '../common/timeline-clients.client';
 import { Order } from '../entities/order.entity';
 
 /** The order event for each status an order can be moved to. */
@@ -115,6 +118,7 @@ export class OrdersService implements OnModuleInit {
     private readonly kafkaConsumer: KafkaConsumerService,
     private readonly userClient: UserServiceClient,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly timeline: TimelineClients,
   ) {}
 
   async onModuleInit() {
@@ -407,6 +411,69 @@ export class OrdersService implements OnModuleInit {
     return { items, page: query.page, limit: query.limit, total, totalPages: Math.ceil(total / query.limit) || 1 };
   }
 
+  /**
+   * #217: the full staff view of one order (`support.read`): items and prices, the fee split, the
+   * drop-off snapshot and the payment line. Customer, restaurant and driver names resolve in the
+   * admin app from the people/restaurant directories; this view carries ids and order-owned data only.
+   */
+  async adminGetById(id: string): Promise<Record<string, unknown>> {
+    const order = await this.orders.findById(id);
+    if (!order) throw new NotFoundError(`Order ${id} not found`);
+    const feeSplit = await this.orders.findFeeSplit(id);
+    const { driverFeeShare, platformFeeShare, driverCancelFeeShare, ...visible } = order;
+    void driverFeeShare;
+    void platformFeeShare;
+    void driverCancelFeeShare;
+    return {
+      ...visible,
+      feeSplit: feeSplit
+        ? {
+            deliveryFee: feeSplit.deliveryFee ?? '0.00',
+            driverFeeShare: feeSplit.driverFeeShare ?? '0.00',
+            platformFeeShare: feeSplit.platformFeeShare ?? '0.00',
+            driverCancelFeeShare: feeSplit.driverCancelFeeShare ?? '0.00',
+          }
+        : null,
+    };
+  }
+
+  /**
+   * #217: the Order 360 timeline — the order's own status history merged with the payment,
+   * delivery and notification slices (internal SYSTEM routes, ADR 001), time-sorted. A slice a
+   * service didn't answer for is `unavailable`, never made up; notes arrive with #219.
+   */
+  async adminTimeline(id: string): Promise<{ orderId: string; items: TimelineItem[]; unavailable: string[] }> {
+    const order = await this.findOrThrow(id);
+    const [history, payment, delivery, notifications] = await Promise.all([
+      this.orders.findStatusHistory(order.id),
+      this.timeline.payment(order.id),
+      this.timeline.delivery(order.id),
+      this.timeline.notifications(order.id),
+    ]);
+
+    const items: TimelineItem[] = history.map((h) => ({
+      at: h.at.toISOString(),
+      source: 'ORDER',
+      type: h.from ? `status:${h.to}` : 'created',
+      actor: { type: h.actorType, id: h.actorId },
+      details: { from: h.from, to: h.to, ...(h.reason ? { reason: h.reason } : {}) },
+    }));
+
+    const unavailable: string[] = [];
+    for (const [source, slice] of [
+      ['PAYMENT', payment],
+      ['DELIVERY', delivery],
+      ['NOTIFICATION', notifications],
+    ] as const) {
+      if (slice === null) unavailable.push(source);
+      else items.push(...slice);
+    }
+
+    items.sort((a, b) => a.at.localeCompare(b.at));
+    return { orderId: order.id, items, unavailable };
+  }
+
+
   async updateStatus(
     id: string,
     requesterId: string,
@@ -447,8 +514,17 @@ export class OrdersService implements OnModuleInit {
     // the payment.completed consumer) cannot both "win"; only the winner stages the event, in the same
     // transaction as the change (transactional outbox, #98).
     // Who ended the order and why is written in the same compare-and-set as the status (#143).
+    // #217: the winner also writes the history row with the same actor and reason.
     const outcome = outcomeFor(dto.status, requesterRole, dto.reason) ?? {};
-    const updated = await this.orders.updateStatus(id, order.status, dto.status, (changed) => orderEvent(changed, eventType), outcome);
+    const actor = historyActorFor(requesterRole, requesterId);
+    const updated = await this.orders.updateStatus(
+      id,
+      order.status,
+      dto.status,
+      (changed) => orderEvent(changed, eventType),
+      outcome,
+      { ...actor, reason: dto.reason?.trim() || null },
+    );
     if (!updated) {
       const current = await this.findOrThrow(id);
       if (current.status === dto.status) {

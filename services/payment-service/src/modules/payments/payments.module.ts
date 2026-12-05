@@ -7,6 +7,7 @@ import { RefundWorkerService } from '../../services/refund-worker.service';
 import { PaymentsRepository } from '../../repositories/payments.repository';
 import { PaymentsService } from '../../services/payments.service';
 import { PaymentsController } from '../../controllers/payments.controller';
+import { InternalPaymentsController } from '../../controllers/internal-payments.controller';
 import { OrderServiceClient } from '../../common/order-service.client';
 import { SystemTokenService } from '../../common/system-token.service';
 import { APP_CONFIG, AppConfig } from '../../config/app-config';
@@ -19,7 +20,7 @@ import { APP_CONFIG, AppConfig } from '../../config/app-config';
       inject: [APP_CONFIG],
     }),
   ],
-  controllers: [PaymentsController],
+  controllers: [PaymentsController, InternalPaymentsController],
   providers: [PaymentsService, RefundWorkerService, PaymentsRepository, OrderServiceClient, SystemTokenService],
 })
 export class PaymentsModule {}

@@ -211,6 +211,7 @@ Only a driver an admin has `VERIFIED` is ever put on the road:
   - So `docker-compose.test.yml` (the Integration job and the E2E stack) and `docker-compose.dev.yml` make new profiles start `VERIFIED`.
   - Like `SMS_PROVIDER=test` and `PAYMENT_TEST_HOOKS`, the service refuses to start with it in production.
   - The root `docker-compose.yml` runs in production mode, so its drivers stay `PENDING` until an admin verifies them.
+- **Production-mode stacks** (the EC2 dev environment, the root compose): `npm run seed:demo` verifies its own driver through the real flow (#339). The driver saves the application, uploads the five documents and submits; the stack's super admin approves that submission with `POST /api/admin/drivers/:id/review` and an audit reason. With `DRIVER_AUTO_VERIFY=true` the driver is already `VERIFIED` and this step is skipped.
 
 ## Availability lifecycle
 

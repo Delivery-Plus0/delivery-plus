@@ -18,6 +18,7 @@ import {
   dispatch,
   driveDelivery,
   ensureDriverProfile,
+  ensureDriverVerified,
   get,
   log,
   loginAdmin,
@@ -293,6 +294,8 @@ const DRIVER = {
   email: 'demo.driver@example.com',
   fullName: 'Demo Driver',
   licensePlate: 'DMO-2030',
+  // A made-up, well-formed 14-digit national ID: only its last 4 digits and a keyed hash are stored.
+  nationalIdNumber: '29501011234568',
 };
 
 const CUSTOMER = {
@@ -488,6 +491,7 @@ async function seedDemo() {
   }
 
   await ensureDriverProfile(driver, 'Scooter', DRIVER.licensePlate);
+  await ensureDriverVerified(driver, admin, DRIVER.nationalIdNumber);
 
   log('\nRestaurants');
   const catalog = new Map<string, Map<string, MenuItem>>();

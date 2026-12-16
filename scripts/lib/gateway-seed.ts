@@ -132,6 +132,8 @@ export const post = <T>(
 ) => send<T>({ method: 'POST', url, data, headers: { ...auth?.headers, ...headers } });
 export const patch = <T>(url: string, data: unknown, auth: Auth) =>
   send<T>({ method: 'PATCH', url, data, headers: auth.headers });
+export const put = <T>(url: string, data: unknown, auth: Auth) =>
+  send<T>({ method: 'PUT', url, data, headers: auth.headers });
 export const del = <T>(url: string, auth: Auth) =>
   send<T>({ method: 'DELETE', url, headers: auth.headers });
 
@@ -446,12 +448,55 @@ export async function ensureDriverProfile(driver: Auth, vehicleType: string, lic
   }
 }
 
+type DriverApplication = {
+  driverId: string;
+  status: 'DRAFT' | 'SUBMITTED' | 'VERIFIED' | 'REJECTED';
+  submittedAt: string | null;
+  missingDocuments: string[];
+};
+
 /**
- * #206: only VERIFIED drivers can go online, and seeds have no admin to verify the drivers they register.
- * The dev and test overlays set DRIVER_AUTO_VERIFY=true for this; a stack without it can't be seeded.
+ * #206: only VERIFIED drivers can go online. The dev and test overlays verify new drivers at once
+ * (DRIVER_AUTO_VERIFY=true), so there this returns straight away. A production-mode stack refuses that
+ * hook, so the seed goes through the real #207 flow, like approveRestaurant: the driver saves the
+ * application, uploads the five documents and submits, and the stack's super admin approves exactly that
+ * submission (#215), with a reason for the audit log.
+ */
+export async function ensureDriverVerified(driver: Auth, admin: Auth, nationalIdNumber: string): Promise<void> {
+  let application = await get<DriverApplication>('/api/drivers/me/application', driver);
+  if (application.status === 'VERIFIED') return;
+  if (application.status === 'DRAFT' || application.status === 'REJECTED') {
+    const licencesValidUntil = `${new Date().getUTCFullYear() + 3}-06-30`;
+    await put(
+      '/api/drivers/me/application',
+      { nationalIdNumber, drivingLicenceExpiresOn: licencesValidUntil, vehicleLicenceExpiresOn: licencesValidUntil },
+      driver,
+    );
+    for (const type of application.missingDocuments) {
+      const presigned = await post<PresignedUpload>(
+        `/api/drivers/me/documents/${type}/upload-url`,
+        { contentType: 'image/jpeg' },
+        driver,
+      );
+      await uploadImage('customer-avatar.jpg', presigned);
+      await post(`/api/drivers/me/documents/${type}/confirm`, { objectKey: presigned.objectKey }, driver);
+    }
+    application = await post<DriverApplication>('/api/drivers/me/application/submit', {}, driver);
+  }
+  await post(
+    `/api/admin/drivers/${application.driverId}/review`,
+    { decision: 'VERIFIED', submittedAt: application.submittedAt, reason: 'Seed: approve the seeded demo driver' },
+    admin,
+  );
+  log('  driver application approved');
+}
+
+/**
+ * #206: only VERIFIED drivers can go online. seed:demo verifies its driver itself (ensureDriverVerified);
+ * the base seed relies on the dev and test overlays' DRIVER_AUTO_VERIFY=true.
  */
 export const DRIVER_NOT_VERIFIED_HINT =
-  'The seeded driver is not VERIFIED (#206). Run driver-service with DRIVER_AUTO_VERIFY=true (the dev and test compose overlays do; it is refused in production).';
+  'The seeded driver is not VERIFIED (#206). Run driver-service with DRIVER_AUTO_VERIFY=true (the dev and test compose overlays do; it is refused in production), or use npm run seed:demo, which verifies its driver through the admin API.';
 
 /** Standard CLI wrapper: prints a useful gateway error and exits non-zero. */
 export function runSeed(name: string, main: () => Promise<void>) {

@@ -66,7 +66,7 @@ export class RestaurantsController {
   @Get(':id')
   @ApiOperation({ summary: 'Get an approved restaurant by id (public; 404 for one not approved)' })
   @ApiOkResponse({ type: PublicRestaurantDto })
-  getById(@Param('id') id: string) {
+  getById(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.restaurantsService.getById(id);
   }
 
@@ -79,7 +79,7 @@ export class RestaurantsController {
       'Update restaurant details (owner only; legal details only before approval, name/address/location not while submitted: 409 ApplicationNotEditable)',
   })
   update(
-    @Param('id') id: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @CurrentUser() user: JwtPayload,
     @Body() dto: UpdateRestaurantDto,
   ) {
@@ -131,7 +131,7 @@ export class RestaurantsController {
       'The admin branch is deprecated (#215): staff use POST /api/admin/restaurants/:id/suspend and /reactivate, which are audited. Removed after one release; owners keep this route.',
   })
   updateStatus(
-    @Param('id') id: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @CurrentUser() user: JwtPayload,
     @Body() dto: UpdateRestaurantStatusDto,
   ) {
@@ -144,7 +144,7 @@ export class RestaurantsController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Set a restaurant delivery radius (admin only)' })
   @ApiOkResponse({ type: PublicRestaurantDto })
-  setDeliveryRadius(@Param('id') id: string, @Body() dto: UpdateDeliveryRadiusDto) {
+  setDeliveryRadius(@Param('id', new ParseUUIDPipe()) id: string, @Body() dto: UpdateDeliveryRadiusDto) {
     return this.restaurantsService.setDeliveryRadius(id, dto.deliveryRadiusKm);
   }
 
@@ -154,7 +154,7 @@ export class RestaurantsController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Create a presigned URL for a restaurant cover or logo image' })
   createImageUploadUrl(
-    @Param('id') id: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @CurrentUser() user: JwtPayload,
     @Body() dto: CreateRestaurantImageUploadUrlDto,
   ) {
@@ -167,7 +167,7 @@ export class RestaurantsController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Confirm and save a restaurant cover or logo upload' })
   confirmImageUpload(
-    @Param('id') id: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @CurrentUser() user: JwtPayload,
     @Body() dto: ConfirmRestaurantImageUploadDto,
   ) {
@@ -191,7 +191,7 @@ export class RestaurantsController {
   @ApiOperation({
     summary: 'Internal: check whether userId owns restaurant id (used by menu-service and order-service)',
   })
-  async checkOwnership(@Param('id') id: string, @Param('userId') userId: string) {
+  async checkOwnership(@Param('id', new ParseUUIDPipe()) id: string, @Param('userId', new ParseUUIDPipe()) userId: string) {
     await this.restaurantsService.assertOwnership(id, userId);
     return { owned: true };
   }

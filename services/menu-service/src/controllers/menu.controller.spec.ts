@@ -7,6 +7,7 @@ import { MenuController } from './menu.controller';
 
 const itemId = '55555555-5555-41d4-a716-446655440000';
 const foreignItemId = '66666666-6666-41d4-a716-446655440000';
+const restaurantId = '77777777-7777-41d4-a716-446655440000';
 const ownerA = '11111111-1111-41d4-a716-446655440000';
 const ownerB = '22222222-2222-41d4-a716-446655440000';
 const jwtSecret = 'test-jwt-secret';
@@ -40,7 +41,7 @@ describe('MenuController ownership HTTP boundaries', () => {
   });
 
   beforeEach(() => {
-    menuService.getMenu.mockReset().mockResolvedValue({ restaurantId: 'r1', items: [] });
+    menuService.getMenu.mockReset().mockResolvedValue({ restaurantId, items: [] });
     menuService.updateAvailability.mockReset().mockImplementation(async (id, requesterId) => {
       if (requesterId !== ownerA || id !== itemId) {
         throw new ForbiddenError('You do not own this restaurant');
@@ -60,10 +61,17 @@ describe('MenuController ownership HTTP boundaries', () => {
   }
 
   it('keeps public menu reads available without restaurant-owner access', async () => {
-    const response = await fetch(`${baseUrl}/restaurants/r1/menu`);
+    const response = await fetch(`${baseUrl}/restaurants/${restaurantId}/menu`);
 
     expect(response.status).toBe(200);
-    expect(menuService.getMenu).toHaveBeenCalledWith('r1');
+    expect(menuService.getMenu).toHaveBeenCalledWith(restaurantId);
+  });
+
+  it('answers 400 when the public menu restaurant id is not a UUID (#341)', async () => {
+    const response = await fetch(`${baseUrl}/restaurants/r1/menu`);
+
+    expect(response.status).toBe(400);
+    expect(menuService.getMenu).not.toHaveBeenCalled();
   });
 
   it('lets owner A update availability on their item', async () => {

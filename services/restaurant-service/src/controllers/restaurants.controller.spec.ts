@@ -255,6 +255,13 @@ describe('RestaurantsController HTTP boundaries', () => {
     expect(restaurantsService.listMine).not.toHaveBeenCalled();
   });
 
+  it('answers 400 when the public detail id is not a UUID (#341)', async () => {
+    const response = await fetch(`${baseUrl}/restaurants/not-a-uuid`);
+
+    expect(response.status).toBe(400);
+    expect(restaurantsService.getById).not.toHaveBeenCalled();
+  });
+
   it('keeps public restaurant list and detail free of ownerId', async () => {
     const list = await fetch(`${baseUrl}/restaurants`);
     const detail = await fetch(`${baseUrl}/restaurants/${restaurantId}`);

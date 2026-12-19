@@ -1,4 +1,14 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard, RolesGuard, Roles, CurrentUser, JwtPayload, UserRole } from '@food-delivery/shared';
 import { MenuService } from '../services/menu.service';
@@ -29,7 +39,7 @@ export class MenuController {
   @Roles(UserRole.RESTAURANT_OWNER)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Rename or move a category (owner only, #148)' })
-  updateCategory(@Param('id') id: string, @CurrentUser() user: JwtPayload, @Body() dto: UpdateCategoryDto) {
+  updateCategory(@Param('id', new ParseUUIDPipe()) id: string, @CurrentUser() user: JwtPayload, @Body() dto: UpdateCategoryDto) {
     return this.menuService.updateCategory(id, user.sub, dto);
   }
 
@@ -38,7 +48,7 @@ export class MenuController {
   @Roles(UserRole.RESTAURANT_OWNER)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Delete an empty category (owner only, #148; 409 while it still has items)' })
-  deleteCategory(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
+  deleteCategory(@Param('id', new ParseUUIDPipe()) id: string, @CurrentUser() user: JwtPayload) {
     return this.menuService.deleteCategory(id, user.sub);
   }
 
@@ -47,19 +57,19 @@ export class MenuController {
   @Roles(UserRole.RESTAURANT_OWNER)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Reorder all categories of a restaurant (owner only, #148)' })
-  reorderCategories(@Param('restaurantId') restaurantId: string, @CurrentUser() user: JwtPayload, @Body() dto: ReorderCategoriesDto) {
+  reorderCategories(@Param('restaurantId', new ParseUUIDPipe()) restaurantId: string, @CurrentUser() user: JwtPayload, @Body() dto: ReorderCategoriesDto) {
     return this.menuService.reorderCategories(restaurantId, user.sub, dto);
   }
 
   @Get('restaurants/:restaurantId/menu')
   @ApiOperation({ summary: 'Get the full menu (categories + items) for a restaurant (public)' })
-  getMenu(@Param('restaurantId') restaurantId: string) {
+  getMenu(@Param('restaurantId', new ParseUUIDPipe()) restaurantId: string) {
     return this.menuService.getMenu(restaurantId);
   }
 
   @Get('menu-items/:id')
   @ApiOperation({ summary: 'Get a single menu item (public)' })
-  getItem(@Param('id') id: string) {
+  getItem(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.menuService.getItem(id);
   }
 
@@ -78,7 +88,7 @@ export class MenuController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Update a menu item (owner only)' })
   updateItem(
-    @Param('id') id: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @CurrentUser() user: JwtPayload,
     @Body() dto: UpdateMenuItemDto,
   ) {
@@ -90,7 +100,7 @@ export class MenuController {
   @Roles(UserRole.RESTAURANT_OWNER)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Archive a menu item (owner only, #148): it leaves the menu but stays valid for past orders' })
-  deleteItem(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
+  deleteItem(@Param('id', new ParseUUIDPipe()) id: string, @CurrentUser() user: JwtPayload) {
     return this.menuService.archiveItem(id, user.sub);
   }
 
@@ -100,7 +110,7 @@ export class MenuController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Update menu item availability (owner only)' })
   updateAvailability(
-    @Param('id') id: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @CurrentUser() user: JwtPayload,
     @Body() dto: UpdateAvailabilityDto,
   ) {
@@ -113,7 +123,7 @@ export class MenuController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Create a presigned URL for a menu item image' })
   createItemImageUploadUrl(
-    @Param('id') id: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @CurrentUser() user: JwtPayload,
     @Body() dto: CreateItemImageUploadUrlDto,
   ) {
@@ -125,7 +135,7 @@ export class MenuController {
   @Roles(UserRole.RESTAURANT_OWNER)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Remove one image of a menu item (owner only, #149); the next one becomes the primary' })
-  removeItemImage(@Param('id') id: string, @Param('imageId') imageId: string, @CurrentUser() user: JwtPayload) {
+  removeItemImage(@Param('id', new ParseUUIDPipe()) id: string, @Param('imageId', new ParseUUIDPipe()) imageId: string, @CurrentUser() user: JwtPayload) {
     return this.menuService.removeItemImage(id, imageId, user.sub);
   }
 
@@ -135,7 +145,7 @@ export class MenuController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Confirm and save a menu item image upload' })
   confirmItemImageUpload(
-    @Param('id') id: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @CurrentUser() user: JwtPayload,
     @Body() dto: ConfirmItemImageUploadDto,
   ) {

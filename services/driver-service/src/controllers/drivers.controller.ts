@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards, Headers } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards, Headers } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard, RolesGuard, Roles, CurrentUser, JwtPayload, UserRole, DriverStatus } from '@food-delivery/shared';
 import { DriversService } from '../services/drivers.service';
@@ -48,7 +48,7 @@ export class DriversController {
     description: 'Deprecated (#215): use POST /api/admin/drivers/:id/review, which is audited and tells the driver. Removed after one release.',
     deprecated: true,
   })
-  setVerification(@CurrentUser() user: JwtPayload, @Param('id') id: string, @Body() dto: UpdateVerificationDto) {
+  setVerification(@CurrentUser() user: JwtPayload, @Param('id', new ParseUUIDPipe()) id: string, @Body() dto: UpdateVerificationDto) {
     return this.driversService.setVerification(id, dto, new Date(), user.sub);
   }
 
@@ -93,7 +93,7 @@ export class DriversController {
   @Roles(UserRole.DRIVER, UserRole.ADMIN, UserRole.SYSTEM)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get a driver by id (the driver themself, admin, or a service system token)' })
-  getById(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
+  getById(@Param('id', new ParseUUIDPipe()) id: string, @CurrentUser() user: JwtPayload) {
     return this.driversService.getByIdFor(id, user);
   }
 
@@ -102,7 +102,7 @@ export class DriversController {
   @Roles(UserRole.SYSTEM)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Admin/system: set a specific driver\'s status by id (e.g. delivery-service assigning/releasing a driver)' })
-  setStatusById(@Param('id') id: string, @CurrentUser() user: JwtPayload, @Body() dto: UpdateDriverStatusDto) {
+  setStatusById(@Param('id', new ParseUUIDPipe()) id: string, @CurrentUser() user: JwtPayload, @Body() dto: UpdateDriverStatusDto) {
     return this.driversService.updateStatusById(id, user.role, dto);
   }
 }

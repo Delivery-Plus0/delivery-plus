@@ -117,4 +117,12 @@ describe('POST /drivers/me/online: the verification gate over HTTP (#206)', () =
     expect(response.status).toBe(201);
     expect(await response.json()).toMatchObject({ status: DriverStatus.AVAILABLE });
   });
+
+  it('answers 400 instead of a 500 when the driver id is not a uuid (#343)', async () => {
+    const response = await fetch(`${baseUrl}/drivers/not-a-uuid`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    expect(response.status).toBe(400);
+  });
 });

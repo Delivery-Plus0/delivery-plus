@@ -161,4 +161,12 @@ describe('OrdersController restaurant HTTP boundaries', () => {
 
     expect(response.status).toBe(403);
   });
+
+  it('answers 400 instead of a 500 when the order id is not a uuid (#343)', async () => {
+    const response = await fetch(`${baseUrl}/orders/not-a-uuid`, {
+      headers: { Authorization: `Bearer ${token(ownerA, UserRole.RESTAURANT_OWNER)}` },
+    });
+
+    expect(response.status).toBe(400);
+  });
 });

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Query, Req, UseGuards, Delete } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards, Delete } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard, CurrentUser, JwtPayload } from '@food-delivery/shared';
 import { UsersService } from '../services/users.service';
@@ -128,7 +128,7 @@ export class UsersController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get a user profile by id (self or admin)' })
-  getById(@Param('id') id: string, @CurrentUser() user: JwtPayload): Promise<UserProfile> {
+  getById(@Param('id', new ParseUUIDPipe()) id: string, @CurrentUser() user: JwtPayload): Promise<UserProfile> {
     return this.usersService.getProfileById(id, user);
   }
 }

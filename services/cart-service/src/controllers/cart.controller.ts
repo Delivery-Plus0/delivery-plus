@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard, CurrentUser, JwtPayload, RateLimitGuard, RateLimit } from '@food-delivery/shared';
 import { CartService } from '../services/cart.service';
@@ -29,7 +29,7 @@ export class CartController {
   @ApiOperation({ summary: 'Update the quantity of an item (0 removes it)' })
   updateItem(
     @CurrentUser() user: JwtPayload,
-    @Param('menuItemId') menuItemId: string,
+    @Param('menuItemId', new ParseUUIDPipe()) menuItemId: string,
     @Body() dto: UpdateCartItemDto,
   ) {
     return this.cartService.updateItemQuantity(user.sub, menuItemId, dto);
@@ -37,7 +37,7 @@ export class CartController {
 
   @Delete('items/:menuItemId')
   @ApiOperation({ summary: 'Remove an item from the cart' })
-  removeItem(@CurrentUser() user: JwtPayload, @Param('menuItemId') menuItemId: string) {
+  removeItem(@CurrentUser() user: JwtPayload, @Param('menuItemId', new ParseUUIDPipe()) menuItemId: string) {
     return this.cartService.removeItem(user.sub, menuItemId);
   }
 

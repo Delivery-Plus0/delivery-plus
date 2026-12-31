@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiHeader, ApiResponse } from '@nestjs/swagger';
 import { JwtAuthGuard, CurrentUser, JwtPayload } from '@food-delivery/shared';
 import { PaymentsService } from '../services/payments.service';
@@ -43,7 +43,7 @@ export class PaymentsController {
   })
   @ApiResponse({ status: 409, description: 'Payment is currently being processed by another request' })
   process(
-    @Param('id') id: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @CurrentUser() user: JwtPayload,
     @Body() dto: ProcessPaymentDto,
   ) {
@@ -52,7 +52,7 @@ export class PaymentsController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Get payment status' })
-  getStatus(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
+  getStatus(@Param('id', new ParseUUIDPipe()) id: string, @CurrentUser() user: JwtPayload) {
     return this.paymentsService.getStatus(id, user.sub, user.role);
   }
 
@@ -65,14 +65,14 @@ export class PaymentsController {
   })
   @ApiResponse({ status: 403, description: 'Not ADMIN' })
   @ApiResponse({ status: 409, description: 'The payment never completed, so there is nothing to refund' })
-  refund(@Param('id') id: string, @CurrentUser() user: JwtPayload, @Body() dto: RefundPaymentDto) {
+  refund(@Param('id', new ParseUUIDPipe()) id: string, @CurrentUser() user: JwtPayload, @Body() dto: RefundPaymentDto) {
     return this.paymentsService.refund(id, user.sub, user.role, dto.reason);
   }
 
   @Get(':id/refund')
   @ApiOperation({ summary: "The payment's refund record (the paying customer or ADMIN)" })
   @ApiResponse({ status: 404, description: 'The payment has not been refunded' })
-  getRefund(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
+  getRefund(@Param('id', new ParseUUIDPipe()) id: string, @CurrentUser() user: JwtPayload) {
     return this.paymentsService.getRefund(id, user.sub, user.role);
   }
 }

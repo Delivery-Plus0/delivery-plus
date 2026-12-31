@@ -100,4 +100,13 @@ describe('PaymentsController: the simulateFailure test hook over HTTP (#201)', (
     expect(await response.json()).toMatchObject({ id: paymentId, status: PaymentStatus.COMPLETED });
     expect(payments.settleProcessing).toHaveBeenCalledWith(paymentId, expect.any(String), PaymentStatus.COMPLETED, undefined);
   });
+
+  it('answers 400 instead of a 500 when the payment id is not a uuid (#343)', async () => {
+    const response = await fetch(`${baseUrl}/payments/not-a-uuid`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    expect(response.status).toBe(400);
+    expect(payments.findById).not.toHaveBeenCalled();
+  });
 });

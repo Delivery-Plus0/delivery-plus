@@ -2,6 +2,7 @@ import { AdminRestaurantActionsController } from '../../controllers/admin-restau
 import { AdminRestaurantActionsService } from '../../services/admin-restaurant-actions.service';
 import { AdminRestaurantsController } from '../../controllers/admin-restaurants.controller';
 import { InternalRestaurantsController } from '../../controllers/internal-restaurants.controller';
+import { InternalRestaurantNamesController } from '../../controllers/internal-restaurant-names.controller';
 import { AdminRestaurantsService } from '../../services/admin-restaurants.service';
 import { StaffLookupsClient } from '../../common/staff-lookups.client';
 import { SystemTokenService } from '../../common/system-token.service';
@@ -26,7 +27,7 @@ import { MenuServiceClient } from '../../common/menu-service.client';
       inject: [APP_CONFIG],
     }),
   ],
-  controllers: [RestaurantsController, AdminRestaurantsController, AdminRestaurantActionsController, InternalRestaurantsController],
+  controllers: [RestaurantsController, AdminRestaurantsController, AdminRestaurantActionsController, InternalRestaurantsController, InternalRestaurantNamesController],
   providers: [
     RestaurantsService,
     RestaurantsRepository,

@@ -16,6 +16,6 @@ describe('InternalNamesController (#214)', () => {
   });
 
   it('refuses other services', async () => {
-    await expect(controller.names({ ids: ['u1'] }, { user: { sub: 'system:order-service' } })).rejects.toThrow('Not allowed');
+    await expect(controller.names({ ids: ['u1'] }, { user: { sub: 'system:auth-service' } })).rejects.toThrow('Not allowed');
   });
 });

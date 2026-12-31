@@ -4,8 +4,8 @@ import { ArrayMaxSize, IsArray, IsUUID } from 'class-validator';
 import { JwtAuthGuard, Roles, RolesGuard, UserRole } from '@food-delivery/shared';
 import { ProfilesRepository } from '../repositories/profiles.repository';
 
-/** The services whose staff lists show people's names (#214). */
-export const NAME_LOOKUP_CALLERS = ['system:driver-service', 'system:restaurant-service'];
+/** The services whose staff views show people's names (#214, #217). */
+export const NAME_LOOKUP_CALLERS = ['system:driver-service', 'system:restaurant-service', 'system:order-service'];
 
 export class NameLookupDto {
   @IsArray()

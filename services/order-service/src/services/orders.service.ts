@@ -61,6 +61,7 @@ import { AdminOrderSearchDto } from '../dto/admin-order-search.dto';
 import { TimelineItem } from '../dto/admin-order-timeline.dto';
 import { TimelineClients } from '../common/timeline-clients.client';
 import { UserDirectoryClient } from '../common/user-directory.client';
+import { PartyDirectoryClient } from '../common/party-directory.client';
 import { Order } from '../entities/order.entity';
 
 /** The order event for each status an order can be moved to. */
@@ -122,6 +123,7 @@ export class OrdersService implements OnModuleInit {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly timeline: TimelineClients,
     private readonly userDirectory: UserDirectoryClient,
+    private readonly partyDirectory: PartyDirectoryClient,
   ) {}
 
   async onModuleInit() {
@@ -460,6 +462,10 @@ export class OrdersService implements OnModuleInit {
     void driverFeeShare;
     void platformFeeShare;
     void driverCancelFeeShare;
+    const [customer, restaurant] = await Promise.all([
+      this.partyDirectory.customerName(order.customerId),
+      this.partyDirectory.restaurantName(order.restaurantId),
+    ]);
     return {
       ...visible,
       feeSplit: feeSplit
@@ -470,6 +476,12 @@ export class OrdersService implements OnModuleInit {
             driverCancelFeeShare: feeSplit.driverCancelFeeShare ?? '0.00',
           }
         : null,
+      // #217: the party names, over internal names routes. A directory that did not answer is
+      // null, never made up; contact data stays behind user-service's /admin route.
+      parties: {
+        customer,
+        restaurant,
+      },
     };
   }
 

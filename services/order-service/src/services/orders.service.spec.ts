@@ -115,6 +115,7 @@ describe('OrdersService', () => {
       { pricing: DEFAULT_PRICING } as any,
       { payment: jest.fn(), delivery: jest.fn(), notifications: jest.fn() } as any,
       { lookupByContact: jest.fn().mockResolvedValue([]) } as any,
+      { customerName: jest.fn().mockResolvedValue(null), restaurantName: jest.fn().mockResolvedValue(null) } as any,
     );
   });
 
@@ -195,6 +196,7 @@ describe('OrdersService', () => {
         { pricing: DEFAULT_PRICING, phoneVerificationRequired: true } as any,
         { payment: jest.fn(), delivery: jest.fn(), notifications: jest.fn() } as any,
         { lookupByContact: jest.fn().mockResolvedValue([]) } as any,
+        { customerName: jest.fn().mockResolvedValue(null), restaurantName: jest.fn().mockResolvedValue(null) } as any,
       );
     }
 
@@ -1075,6 +1077,7 @@ describe('OrdersService · Order 360 (#217)', () => {
       { pricing: DEFAULT_PRICING } as any,
       timeline as any,
       { lookupByContact: jest.fn().mockResolvedValue([]) } as any,
+      { customerName: jest.fn().mockResolvedValue(null), restaurantName: jest.fn().mockResolvedValue(null) } as any,
     );
   });
 
@@ -1095,6 +1098,27 @@ describe('OrdersService · Order 360 (#217)', () => {
     it('answers NotFound for an unknown order', async () => {
       orders.findById.mockResolvedValue(null);
       await expect(service.adminGetById('nope')).rejects.toThrow(NotFoundError);
+    });
+
+    it('carries the party names (#217), null when a directory does not answer', async () => {
+      orders.findById.mockResolvedValue(order as any);
+      const withParties = new OrdersService(
+        orders,
+        {} as any,
+        {} as any,
+        { kick: jest.fn() } as any,
+        { subscribe: jest.fn(), start: jest.fn() } as any,
+        {} as any,
+        { pricing: DEFAULT_PRICING } as any,
+        { payment: jest.fn(), delivery: jest.fn(), notifications: jest.fn() } as any,
+        { lookupByContact: jest.fn().mockResolvedValue([]) } as any,
+        {
+          customerName: jest.fn().mockResolvedValue({ id: 'c1', name: 'Amina Farouk' }),
+          restaurantName: jest.fn().mockResolvedValue(null),
+        } as any,
+      );
+      const view = (await withParties.adminGetById('order-1')) as Record<string, unknown>;
+      expect(view.parties).toEqual({ customer: { id: 'c1', name: 'Amina Farouk' }, restaurant: null });
     });
   });
 
@@ -1166,6 +1190,7 @@ describe('OrdersService.searchForAdmin (#217 order search)', () => {
       { pricing: DEFAULT_PRICING } as never,
       {} as never,
       { lookupByContact: jest.fn() } as never,
+      { customerName: jest.fn(), restaurantName: jest.fn() } as never,
     );
   });
 

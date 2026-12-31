@@ -14,6 +14,7 @@ import { RestaurantServiceClient } from '../../common/restaurant-service.client'
 import { UserServiceClient } from '../../common/user-service.client';
 import { TimelineClients } from '../../common/timeline-clients.client';
 import { UserDirectoryClient } from '../../common/user-directory.client';
+import { PartyDirectoryClient } from '../../common/party-directory.client';
 import { SystemTokenService } from '../../common/system-token.service';
 import { OutboxRelayService } from '../../common/outbox-relay.service';
 import { APP_CONFIG, AppConfig } from '../../config/app-config';
@@ -37,6 +38,7 @@ import { RolesGuard } from '@food-delivery/shared';
     UserServiceClient,
     TimelineClients,
     UserDirectoryClient,
+    PartyDirectoryClient,
     SystemTokenService,
     RolesGuard,
   ],

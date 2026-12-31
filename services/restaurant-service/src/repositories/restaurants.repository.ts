@@ -37,6 +37,11 @@ export class RestaurantsRepository {
     return this.repo.findOne({ where: { id } });
   }
 
+  /** #217 order 360: restaurants by id, for the staff party names. */
+  findByIds(ids: string[]): Promise<Restaurant[]> {
+    return ids.length ? this.repo.find({ where: { id: In(ids) } }) : Promise.resolve([]);
+  }
+
   findByOwner(ownerId: string): Promise<Restaurant[]> {
     return this.repo.find({ where: { ownerId }, order: { createdAt: 'DESC' } });
   }

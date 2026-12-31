@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiHeader } from '@nestjs/swagger';
 import {
   JwtAuthGuard,
@@ -58,7 +58,7 @@ export class OrdersController {
   @Roles(UserRole.RESTAURANT_OWNER)
   @ApiOperation({ summary: 'List orders for a restaurant (owner only)' })
   listForRestaurant(
-    @Param('restaurantId') restaurantId: string,
+    @Param('restaurantId', new ParseUUIDPipe()) restaurantId: string,
     @CurrentUser() user: JwtPayload,
     @Query() query: ListOrdersQueryDto,
   ) {
@@ -69,7 +69,7 @@ export class OrdersController {
   @UseGuards(RolesGuard)
   @Roles(UserRole.RESTAURANT_OWNER)
   @ApiOperation({ summary: "Today's orders and item revenue for your restaurant, in Cairo time (#154)" })
-  todaySummary(@Param('restaurantId') restaurantId: string, @CurrentUser() user: JwtPayload) {
+  todaySummary(@Param('restaurantId', new ParseUUIDPipe()) restaurantId: string, @CurrentUser() user: JwtPayload) {
     return this.ordersService.todaySummary(restaurantId, user.sub);
   }
 
@@ -85,13 +85,13 @@ export class OrdersController {
   @UseGuards(RolesGuard)
   @Roles(UserRole.SYSTEM)
   @ApiOperation({ summary: "An order's internal delivery-fee split (SYSTEM token only: delivery-service, #145, #202)" })
-  getFeeSplit(@Param('id') id: string) {
+  getFeeSplit(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.ordersService.getFeeSplit(id);
   }
 
   @Get(':id')
   @ApiOperation({ summary: 'Get an order by id (owner, restaurant owner, or admin)' })
-  getById(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
+  getById(@Param('id', new ParseUUIDPipe()) id: string, @CurrentUser() user: JwtPayload) {
     return this.ordersService.getById(id, user.sub, user.role);
   }
 
@@ -99,7 +99,7 @@ export class OrdersController {
   @RateLimit({ limit: 10, windowSeconds: 60 })
   @ApiOperation({ summary: 'Transition an order to a new status (role- and ownership-checked)' })
   updateStatus(
-    @Param('id') id: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @CurrentUser() user: JwtPayload,
     @Body() dto: UpdateOrderStatusDto,
   ) {
